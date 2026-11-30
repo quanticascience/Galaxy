@@ -874,16 +874,55 @@ defmodule BezgelorWorld.Quest.ObjectiveRules do
 
   defp equip_text_item(objective_id) do
     with {:ok, row} <- Store.get_quest_objective(objective_id) do
-      Enum.find_value([:localizedTextIdFull, :localizedTextIdShort], fn key ->
-        with {:ok, text} when is_binary(text) <- BezgelorData.get_text(Map.get(row, key) || 0),
-             [_, id] <- Regex.run(@equip_text, text) do
-          String.to_integer(id)
-        else
+      texts =
+        for key <- [:localizedTextIdFull, :localizedTextIdShort],
+            {:ok, text} when is_binary(text) <- [BezgelorData.get_text(Map.get(row, key) || 0)],
+            do: text
+
+      Enum.find_value(texts, fn text ->
+        case Regex.run(@equip_text, text) do
+          [_, id] -> String.to_integer(id)
           _ -> nil
         end
-      end)
+      end) || Enum.find_value(texts, &named_tool/1)
     else
       _ -> nil
+    end
+  end
+
+  # A client whose texts are not English writes the item's name instead of its link ("S'équiper de
+  # l'extracto-laser de novice"): the tradeskill tool (Item2 family 28) whose name, alone of its
+  # kind, is in the text.
+  @tool_family 28
+
+  defp named_tool(text) do
+    text = String.downcase(text)
+
+    case for({name, ids} <- tool_names(), String.contains?(text, name), do: {name, ids})
+         |> Enum.sort_by(fn {name, _ids} -> -String.length(name) end) do
+      [{_name, [id]} | _] -> id
+      _ -> nil
+    end
+  end
+
+  defp tool_names do
+    case :persistent_term.get({__MODULE__, :tool_names}, nil) do
+      nil ->
+        names =
+          for item <- Store.list(:items),
+              Map.get(item, :family_id) == @tool_family,
+              {:ok, name} <- [BezgelorData.get_text(Map.get(item, :name_text_id) || 0)],
+              name = name |> String.replace(~r/\{[pPsS]:[^}]*\}/, "") |> String.trim() |> String.downcase(),
+              String.length(name) >= 8,
+              reduce: %{} do
+            acc -> Map.update(acc, name, [item.id], &Enum.uniq([item.id | &1]))
+          end
+
+        :persistent_term.put({__MODULE__, :tool_names}, names)
+        names
+
+      names ->
+        names
     end
   end
 
