@@ -136,12 +136,11 @@ defmodule BezgelorWorld.Mail.RulesTest do
                )
     end
 
-    test "attachments and credits need a mailbox in range" do
+    test "item attachments need a mailbox in range; credits alone do not" do
       assert {:error, :mail_mailbox_out_of_range} =
                Rules.check_send(req(), facts(%{items: [item(1)], at_mailbox?: false}))
 
-      assert {:error, :mail_mailbox_out_of_range} =
-               Rules.check_send(req(%{credits: 10}), facts(%{at_mailbox?: false}))
+      assert {:ok, _} = Rules.check_send(req(%{credits: 10}), facts(%{at_mailbox?: false}))
 
       assert {:ok, _} = Rules.check_send(req(), facts(%{at_mailbox?: false}))
     end

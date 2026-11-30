@@ -365,18 +365,11 @@ defmodule BezgelorWorld.MailTest do
       assert length(bag_items(r)) == 16
     end
 
-    test "out of reach of a mailbox, or someone else's mail, is refused", %{
+    test "someone else's mail is refused", %{
       sender: s,
       receiver: r,
       mail: mail
     } do
-      assert [%{result: :mail_mailbox_out_of_range}] =
-               Mail.take_attachment(ctx(r, false), %{
-                 mail_id: mail.id,
-                 index: 0,
-                 mailbox_unit_id: 99
-               })
-
       assert [%{result: :mail_does_not_exist}] =
                Mail.take_attachment(ctx(s), %{mail_id: mail.id, index: 0, mailbox_unit_id: 99})
 
@@ -436,14 +429,25 @@ defmodule BezgelorWorld.MailTest do
       assert credits(r) == before + 700
     end
 
-    test "needs a mailbox", %{sender: s, receiver: r} do
-      Mail.send_mail(ctx(s), send_req(r, %{credits: 700}))
+    test "credits are sent and collected away from a mailbox", %{sender: s, receiver: r} do
+      assert [_currency, %ServerMailResult{result: :ok}] =
+               Mail.send_mail(ctx(s, false), send_req(r, %{credits: 700, mailbox_unit_id: 0}))
+
       [mail] = Db.list_inbox(r.character.id)
 
-      assert [%ServerMailResult{result: :mail_mailbox_out_of_range}] =
-               Mail.take_cash(ctx(r, false), %{mail_id: mail.id, mailbox_unit_id: 99})
+      assert [_currency, %ServerMailResult{result: :ok}] =
+               Mail.take_cash(ctx(r, false), %{mail_id: mail.id, mailbox_unit_id: 0})
 
-      assert credits(r) == 100_000
+      assert credits(r) == 100_000 + 700
+    end
+
+    test "an attachment is taken away from a mailbox", %{sender: s, receiver: r} do
+      sword = give(s, @single, 1)
+      Mail.send_mail(ctx(s), send_req(r, %{item_guids: [sword.id]}))
+      [mail] = Db.list_inbox(r.character.id)
+
+      out = Mail.take_attachment(ctx(r, false), %{mail_id: mail.id, index: 0, mailbox_unit_id: 0})
+      assert Enum.any?(out, &match?(%ServerMailTakeAttachment{result: :ok}, &1))
     end
 
     test "take all collects a gift and its items", %{sender: s, receiver: r} do

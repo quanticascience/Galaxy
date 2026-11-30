@@ -239,7 +239,8 @@ defmodule BezgelorWorld.Mail.Rules do
          :ok <- check_recipient(facts.recipient, facts.sender_id),
          :ok <- check_not_blocked(facts[:blocked?]),
          :ok <- check_cod(req, attach?),
-         :ok <- check_mailbox(attach? or req.credits > 0, facts.at_mailbox?),
+         # Only item attachments need a mailbox in range; credits alone can be sent from anywhere.
+         :ok <- check_mailbox(attach?, facts.at_mailbox?),
          :ok <- check_items(items),
          :ok <- check_inbox(facts[:recipient_mail_count] || 0),
          postage = postage(speed, facts[:sell_credits] || []),

@@ -238,15 +238,14 @@ defmodule BezgelorWorld.Mail do
 
   @doc """
   ClientMailTakeAttachment: the attachment at `index` goes into the first free
-  bag slot (never merged, as NexusForever's `AddItem`). Refused while the mail
-  is an unpaid COD. Reply: the item packets and `ServerMailTakeAttachment`.
+  bag slot (never merged, as NexusForever's `AddItem`), from anywhere (no
+  mailbox needed). Refused while the mail is an unpaid COD. Reply: the item packets and `ServerMailTakeAttachment`.
   """
   @spec take_attachment(ctx(), map()) :: [struct()]
-  def take_attachment(ctx, %{mail_id: mail_id, index: index} = req) do
+  def take_attachment(ctx, %{mail_id: mail_id, index: index}) do
     result =
       tx(ctx, fn ->
         mail = lock_deliverable!(ctx, mail_id)
-        require_mailbox!(ctx, req.mailbox_unit_id)
         if Rules.unpaid_cod?(mail), do: Repo.rollback(:mail_insufficient_funds)
 
         attachment =
@@ -317,15 +316,15 @@ defmodule BezgelorWorld.Mail do
   end
 
   @doc """
-  ClientMailTakeCash: collect the credits sent with a (non-COD) mail. Reply:
+  ClientMailTakeCash: collect the credits sent with a (non-COD) mail, from
+  anywhere (no mailbox needed). Reply:
   the credits update and `ServerMailResult` (action 2).
   """
   @spec take_cash(ctx(), map()) :: [struct()]
-  def take_cash(ctx, %{mail_id: mail_id} = req) do
+  def take_cash(ctx, %{mail_id: mail_id}) do
     result =
       tx(ctx, fn ->
         mail = lock_deliverable!(ctx, mail_id)
-        require_mailbox!(ctx, req.mailbox_unit_id)
 
         amount =
           case Db.claim_credits(mail) do
