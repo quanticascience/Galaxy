@@ -171,7 +171,11 @@ defmodule BezgelorProtocol.ClientOracle do
   end
 
   @doc false
-  def python, do: Path.join(dir(), "venv/bin/python")
+  def python do
+    # A Windows venv keeps its interpreter in Scripts/python.exe.
+    windows = Path.join(dir(), "venv/Scripts/python.exe")
+    if File.exists?(windows), do: windows, else: Path.join(dir(), "venv/bin/python")
+  end
   @doc false
   def script, do: Path.expand("../../../../tools/community/oracle/oracle.py", __DIR__)
   @doc false
