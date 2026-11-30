@@ -243,9 +243,8 @@ end
 defmodule BezgelorWorld.Handler.StuckHandler do
   @moduledoc """
   ClientStuck (0x0831): the Recall button and the /stuck window
-  (`BezgelorWorld.Recall.start/3`). `RecallBind` and `RecallHouse` start the
-  recall cast in the zone; the free-suicide unstuck (`RecallDeath`) isn't
-  supported yet and is logged. A recall that can't start (no bind point, no
+  (`BezgelorWorld.Recall.start/3`). `RecallBind`, `RecallHouse` and the
+  unstuck (`RecallDeath`) start their cast in the zone. A recall that can't start (no bind point, no
   residence) is a System chat line.
   """
   @behaviour BezgelorProtocol.Handler
@@ -270,6 +269,7 @@ defmodule BezgelorWorld.Handler.StuckHandler do
     case action do
       1 -> recall(:recall_bind, cast_id, state)
       2 -> recall(:recall_house, cast_id, state)
+      3 -> recall(:recall_death, cast_id, state)
       other -> unsupported(other, state)
     end
   end

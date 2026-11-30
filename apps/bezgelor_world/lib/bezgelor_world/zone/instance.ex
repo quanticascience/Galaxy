@@ -1391,7 +1391,7 @@ defmodule BezgelorWorld.Zone.Instance do
 
     {:noreply,
      update_caster(state, guid, fn caster, unit, info ->
-       traced_cast(caster, SpecHooks.with_tier(request, info), unit, now)
+       traced_cast(caster, SpecHooks.with_tier(unstuck_spell(request, caster, now), info), unit, now)
      end)}
   end
 
@@ -4967,9 +4967,30 @@ defmodule BezgelorWorld.Zone.Instance do
   defp perform_spell_action(state, _guid, _info, {:house_recall, target}),
     do: BezgelorWorld.Zone.HousingHooks.recall(state, target)
 
+  # The unstuck's SupportStuck effect: the player dies where it stands, to wake at a resurrection
+  # point; the free one spares its equipment the death's durability loss.
+  defp perform_spell_action(state, _guid, _info, {:support_stuck, target, free?}) do
+    case state.entities[target] do
+      %{health: health} when is_integer(health) and health > 0 ->
+        state = if free?, do: update_player_info(state, target, &Map.put(&1, :no_death_loss, true)), else: state
+        damage_player(state, target, health, nil)
+
+      _ ->
+        state
+    end
+  end
+
   # EscapeHouse's HousingEscape effect: out of the residence.
   defp perform_spell_action(state, _guid, _info, {:housing_escape, target}),
     do: BezgelorWorld.Zone.HousingHooks.escape(state, target)
+
+  # The unstuck casts its free spell, or its paid variant while the free one cools down.
+  defp unstuck_spell(%{on_cooldown_spell4_id: paid, spell4_id: free} = request, caster, now) do
+    request = Map.delete(request, :on_cooldown_spell4_id)
+    if Map.get(Caster.remaining_cooldowns(caster, now), free, 0) > 0, do: %{request | spell4_id: paid}, else: request
+  end
+
+  defp unstuck_spell(request, _caster, _now), do: request
 
   # What a cast executing in this zone can hit: its creatures and its players,
   # as they are now.

@@ -33,6 +33,13 @@ defmodule BezgelorWorld.Zone.ServiceHooks do
   @spec died(map(), non_neg_integer()) :: map()
   def died(state, guid) do
     # (The death itself is the stream's combat.death, emitted by Zone.EventHooks.died/3.)
+    case state.player_info[guid] do
+      %{no_death_loss: true} = info -> put_in(state.player_info[guid], Map.delete(info, :no_death_loss))
+      _ -> lose_durability(state, guid)
+    end
+  end
+
+  defp lose_durability(state, guid) do
 
     with %{character: %{id: character_id}, connection: connection} <- state.player_info[guid] do
       zone = {state.zone_id, state.instance_id}

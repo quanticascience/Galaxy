@@ -47,6 +47,10 @@ defmodule BezgelorWorld.Recall do
   # GameFormula 971 / 972 dataint0 (the client's own defaults 0xC2D9 / 0xC2DA).
   @spell_recall_bind 49881
   @spell_recall_house 49882
+  # The Stuck window's unstuck (GameFormula 994): "Stuck", a 10 s cast whose SupportStuck
+  # effect kills the caster; free every 20 minutes, else the variant that costs durability.
+  @spell_stuck 52577
+  @spell_stuck_paid 53455
   # Spells sharing SpellCoolDown 168 (the bind recall cooldown group).
   @bind_cooldown_group 168
   @bind_cooldown_spells [8568, 49881]
@@ -105,7 +109,7 @@ defmodule BezgelorWorld.Recall do
   `:recall_house`). `:ok` once the cast is handed to the zone, or
   `{:error, reason}` (`:no_bind_point`, `:no_residence`).
   """
-  @spec start(map(), :recall_bind | :recall_house, non_neg_integer()) :: :ok | {:error, atom()}
+  @spec start(map(), :recall_bind | :recall_house | :recall_death, non_neg_integer()) :: :ok | {:error, atom()}
   def start(session, :recall_bind, cast_id) do
     case destination(session[:character_id]) do
       {:ok, _location} -> cast(session, @spell_recall_bind, cast_id)
@@ -117,6 +121,23 @@ defmodule BezgelorWorld.Recall do
     case house_destination(session[:character_id]) do
       {:ok, _location} -> cast(session, @spell_recall_house, cast_id)
       {:error, _} = error -> error
+    end
+  end
+
+  def start(session, :recall_death, cast_id) do
+    with world_id when not is_nil(world_id) <- session[:world_id],
+         guid when not is_nil(guid) <- session[:entity_guid] do
+      ZoneInstance.cast_spell({world_id, session[:instance_id] || 1}, guid, %{
+        spell4_id: @spell_stuck,
+        on_cooldown_spell4_id: @spell_stuck_paid,
+        tier: 1,
+        target_id: 0,
+        client_cast_id: cast_id
+      })
+
+      :ok
+    else
+      _ -> {:error, :not_in_world}
     end
   end
 

@@ -340,4 +340,11 @@ defmodule BezgelorWorld.Spell.AuraEffectsTest do
     # Only the proxy's safe-fall (FallingDamageMultiplier, 134) lands, not the boost.
     assert [%{property: 134}] = for({_g, aura} <- auras(actions), do: aura.modifier)
   end
+
+  test "the Stuck unstuck (SupportStuck) kills its caster: 52577 free, 53455 costing durability" do
+    unit = player(1)
+
+    assert Enum.any?(run(%{spell4_id: 52_577}, unit), &match?({:support_stuck, 0x2000_0001, true}, &1))
+    assert Enum.any?(run(%{spell4_id: 53_455}, unit), &match?({:support_stuck, 0x2000_0001, false}, &1))
+  end
 end
