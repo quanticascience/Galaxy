@@ -583,6 +583,11 @@ defmodule BezgelorWorld.Quest.ObjectiveRules do
   # "through" are not movement into a unit ("Read through the Datacube", "Dig through
   # Darkloam Graves", "Sneak through Ivory Hall", "Make your way through the Alpha Sanctum").
   @through ~r/\b(?:jump|jumping|move|moving|go|going|run|running|fly|flying|fall|falling)\s+through\b/i
+  # The same in a French client: "Sauter à travers les champs de stase" (15897), "en sautant à
+  # travers" (15898), "Sauter au travers des mystifibres" (7517), "Passer à travers les rayons"
+  # (8842), "Traverser les holo-anneaux" (19019). A place to cross ("Traverser les ponts") has no
+  # unit to pass through, which `pass_through_unit?/1` also requires.
+  @through_fr ~r/\b(?:saut\w*|pass\w*|tomb\w*|vol\w*|cour\w*)\s+(?:à|au)\s+travers\b|\btravers(?:er|ant)\b/iu
 
   @doc """
   Does QuestObjective `objective_id` say, in its full or short text, that the player
@@ -601,7 +606,7 @@ defmodule BezgelorWorld.Quest.ObjectiveRules do
       {:ok, row} ->
         Enum.any?([:localizedTextIdFull, :localizedTextIdShort], fn key ->
           case BezgelorData.get_text(Map.get(row, key) || 0) do
-            {:ok, text} when is_binary(text) -> Regex.match?(@through, text)
+            {:ok, text} when is_binary(text) -> Regex.match?(@through, text) or Regex.match?(@through_fr, text)
             _ -> false
           end
         end)
