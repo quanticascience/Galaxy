@@ -815,7 +815,7 @@ TABLE_CONFIG = {
         'output': 'Emotes.json',
         'key': 'emotes',
         'transform': lambda records: [
-            select_fields(r, ['ID', 'universalCommand00', 'universalCommand01']) for r in records
+            select_fields(r, ['ID', 'universalCommand00', 'universalCommand01', 'localizedTextIdCommand']) for r in records
         ],
         'compact': True
     },

@@ -153,7 +153,7 @@ defmodule BezgelorWorld.Quest.ObjectiveRules do
 
   # Words that play an emote: `universalCommand00/01` of the Emotes table, which are the same in
   # every language ("shout", "kneel", "makeitrain").
-  @emote_slash ~r/\/(\w+)/
+  @emote_slash ~r/\/(\w+)/u
   # "Shout at ...", "Kneel before ...", "Bow toward ...": the objective's first word names the emote.
   @emote_lead ~r/^\s*(\w+)\s+(?:at|before|toward|towards)\b/i
 
@@ -270,19 +270,27 @@ defmodule BezgelorWorld.Quest.ObjectiveRules do
     slashed ++ lead
   end
 
+  defp localized_command(row) do
+    case BezgelorData.get_text(Map.get(row, :localizedTextIdCommand) || 0) do
+      {:ok, word} when is_binary(word) -> String.trim(word)
+      _ -> nil
+    end
+  end
+
   # Command word => the Emotes ids it plays, from the Emotes table.
   defp emote_commands do
     case :persistent_term.get({__MODULE__, :emote_commands}, nil) do
       nil ->
         rows = Store.list(:emotes)
 
+        # The universal commands (/shout) and the command in the client's language (/hurler),
+        # which a non-English objective text names.
         commands =
           for row <- rows,
-              key <- [:universalCommand00, :universalCommand01],
-              word = Map.get(row, key),
+              word <- [Map.get(row, :universalCommand00), Map.get(row, :universalCommand01), localized_command(row)],
               is_binary(word) and word != "",
               reduce: %{} do
-            acc -> Map.update(acc, String.downcase(word), [row.id], &[row.id | &1])
+            acc -> Map.update(acc, String.downcase(word), [row.id], &Enum.uniq([row.id | &1]))
           end
 
         if rows != [], do: :persistent_term.put({__MODULE__, :emote_commands}, commands)
